@@ -207,7 +207,7 @@ h1,h2,h3{font-family:Outfit,Inter,sans-serif;letter-spacing:-.02em;line-height:1
       <div class="ring" style="margin-top:14px"><span id="goalT">Daily goal 0 / 150 XP</span><div class="bar"><i id="goalB" style="width:0"></i></div></div>
     </div>
     <div class="panel">
-      <p class="lab">Deck</p>
+      <p class="lab">Decks · tap to combine</p>
       <div class="decks" id="decks"></div>
       <p class="lab" style="margin-top:14px">Show me</p>
       <div class="seg" id="dir">
@@ -312,7 +312,8 @@ const ACH=[
 let C=[],S,run=null,idx={};
 const blank=()=>({xp:0,c:{},deck:'easy',dir:'s2n',ans:'mc',snd:true,best:{blitz:0,surv:0},day:'',days:0,todayXp:0,ach:{},tot:{r:0,w:0},hardRun:0,v:2});
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
-function load(){let s=null;try{s=JSON.parse(localStorage.getItem('hetflash1')||'null')}catch(e){}const o=Object.assign(blank(),window.claude?.hot?.data?.xp!=null?window.claude.hot.data:{},s||{});if((o.v||1)<2){for(const k in o.c)o.c[k].b=Math.min(5,(o.c[k].b||0)+1);o.v=2}return o}
+function load(){let s=null;try{s=JSON.parse(localStorage.getItem('hetflash1')||'null')}catch(e){}const o=Object.assign(blank(),window.claude?.hot?.data?.xp!=null?window.claude.hot.data:{},s||{});if(!Array.isArray(o.decks))o.decks=o.deck==='all'?TIERS.slice():[o.deck||'easy'];
+  if((o.v||1)<2){for(const k in o.c)o.c[k].b=Math.min(5,(o.c[k].b||0)+1);o.v=2}return o}
 function save(){try{localStorage.setItem('hetflash1',JSON.stringify(S))}catch(e){}}
 const lvlOf=xp=>{let l=1,need=100,x=xp;while(x>=need){x-=need;l++;need=100+40*(l-1)}return{l,x,need}};
 const cs=n=>S.c[n]||(S.c[n]={b:0,due:0,r:0,w:0});
@@ -320,6 +321,10 @@ const boxOf=c=>S.c[c.n]?.b||0;
 const mastered=c=>boxOf(c)>=5;
 const isDue=c=>{const s=S.c[c.n];return s&&s.b>0&&s.due<=Date.now()};
 const deckCards=d=>d==='all'?C:C.filter(c=>c.t===d);
+const selT=()=>{const t=Array.isArray(S.decks)?TIERS.filter(x=>S.decks.includes(x)):[];return t.length?t:['easy']};
+const selCards=()=>{const t=selT();return C.filter(c=>t.includes(c.t))};
+const selLabel=()=>{const t=selT();return t.length===3?'All':t.map(x=>TL[x]).join(' + ')};
+const selAllowed=()=>{const t=selT();return t.includes('hard')?TIERS:t.includes('medium')?['easy','medium']:['easy']};
 const allowed=d=>d==='easy'?['easy']:d==='medium'?['easy','medium']:TIERS;
 
 // ---------- audio / fx ----------
@@ -338,14 +343,14 @@ function award(k){if(S.ach[k])return;S.ach[k]=Date.now();const a=ACH.find(x=>x[0
 function dayTick(){const t=today();if(S.day===t)return;const y=new Date();y.setDate(y.getDate()-1);const ys=y.getFullYear()+'-'+(y.getMonth()+1)+'-'+y.getDate();S.days=S.day===ys?S.days+1:1;S.day=t;S.todayXp=0;if(S.days>=3)award('d3');if(S.days>=7)award('d7')}
 function renderTop(){const L=lvlOf(S.xp);$('lvl').textContent='Lv '+L.l;$('title').textContent=TITLES[Math.min(Math.floor((L.l-1)/2),TITLES.length-1)];$('xpn').textContent=L.x+' / '+L.need+' XP';$('xpb').style.width=(L.x/L.need*100)+'%';$('days').textContent=S.days;$('bSnd').innerHTML=S.snd?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg>':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>'}
 function missList(){return C.filter(c=>{const s=S.c[c.n];return s&&s.w>0&&s.b<=1})}
-function renderBoxes(){const p=deckCards(S.deck),cols=[0,1,2,3,4,5].map(b=>p.filter(c=>boxOf(c)===b)),mx=Math.max(1,...cols.map(x=>x.length));$('boxes').innerHTML=cols.map((cc,b)=>{const due=b?cc.filter(isDue).length:0;return `<button class="bx${b===5?' gold':''}" data-b="${b}" ${cc.length?'':'disabled'}><span class="bxn">${b?'Box '+b:'New'}</span><span class="bxw"><i style="height:${Math.max(cc.length?8:0,cc.length/mx*100)}%"></i></span><b>${cc.length}</b><small>${b?(due?due+' due':b===5?'mastered':'—'):'unseen'}</small></button>`}).join('');$('boxNote').textContent=`Right answers move a card up one box when it is due; a miss sends it back to Box 1. Box 1 comes back every session, Box 2 every day, Box 3 every 3 days, Box 4 every week, Box 5 every 2 weeks.`}
+function renderBoxes(){const p=selCards(),cols=[0,1,2,3,4,5].map(b=>p.filter(c=>boxOf(c)===b)),mx=Math.max(1,...cols.map(x=>x.length));$('boxes').innerHTML=cols.map((cc,b)=>{const due=b?cc.filter(isDue).length:0;return `<button class="bx${b===5?' gold':''}" data-b="${b}" ${cc.length?'':'disabled'}><span class="bxn">${b?'Box '+b:'New'}</span><span class="bxw"><i style="height:${Math.max(cc.length?8:0,cc.length/mx*100)}%"></i></span><b>${cc.length}</b><small>${b?(due?due+' due':b===5?'mastered':'—'):'unseen'}</small></button>`}).join('');$('boxNote').textContent=`Right answers move a card up one box when it is due; a miss sends it back to Box 1. Box 1 comes back every session, Box 2 every day, Box 3 every 3 days, Box 4 every week, Box 5 every 2 weeks.`}
 function renderHome(){
   renderTop();
-  $('decks').innerHTML=['easy','medium','hard','all'].map(d=>{const cs_=deckCards(d),m=cs_.filter(mastered).length;return `<button class="dk" data-d="${d}" aria-pressed="${S.deck===d}"><b>${TL[d]}</b><small>${cs_.length} rings · ${m} mastered</small><div class="m"><i style="width:${m/cs_.length*100}%"></i></div></button>`}).join('');
+  $('decks').innerHTML=['easy','medium','hard','all'].map(d=>{const cs_=deckCards(d),m=cs_.filter(mastered).length;return `<button class="dk" data-d="${d}" aria-pressed="${d==='all'?selT().length===3:selT().includes(d)}"><b>${TL[d]}</b><small>${cs_.length} rings · ${m} mastered</small><div class="m"><i style="width:${m/cs_.length*100}%"></i></div></button>`}).join('');
   document.querySelectorAll('#dir button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.d===S.dir));
   document.querySelectorAll('#ans button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.a===(S.ans||'mc')));$('ansNote').hidden=S.ans!=='type';$('blitzSub').textContent=S.ans==='type'?'90 seconds · misses cost 3 s':'60 seconds · misses cost 3 s';
-  renderBoxes();const due=deckCards(S.deck).filter(isDue).length,nw=deckCards(S.deck).filter(c=>!S.c[c.n]).length;
-  $('learnSub').textContent=`12 cards · ${due} due, ${nw} new in ${TL[S.deck]}`;
+  renderBoxes();const due=selCards().filter(isDue).length,nw=selCards().filter(c=>!S.c[c.n]).length;
+  $('learnSub').textContent=`12 cards · ${due} due, ${nw} new in ${selLabel()}`;
   const ml=missList().length;$('missSub').textContent=ml?`${ml} ring${ml>1?'s':''} you keep missing`:'No misses yet';
   $('sMas').textContent=C.filter(mastered).length;const t=S.tot.r+S.tot.w;$('sAcc').textContent=t?Math.round(S.tot.r/t*100)+'%':'–';
   $('sBl').textContent=S.best.blitz;$('sSv').textContent=S.best.surv;
@@ -357,7 +362,7 @@ function show(v){['vHome','vPlay','vSum','vDex'].forEach(x=>$(x).classList.toggl
 // ---------- picking ----------
 const shuf=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 function learnQueue(pool,n){const now=Date.now();const seen=pool.filter(c=>S.c[c.n]);const due=seen.filter(isDue).sort((a,b)=>S.c[a.n].b-S.c[b.n].b||S.c[a.n].due-S.c[b.n].due);const nw=pool.filter(c=>!S.c[c.n]);let q=due.slice(0,Math.ceil(n*.6));q=q.concat(nw.slice(0,n-q.length));if(q.length<n)q=q.concat(due.slice(q.length).slice(0,n-q.length));if(q.length<n)q=q.concat(seen.filter(c=>!q.includes(c)).sort((a,b)=>S.c[a.n].b-S.c[b.n].b||Math.random()-.5).slice(0,n-q.length));return shuf(q.slice(0,n))}
-function distract(c){const al=allowed(run.deck==='miss'?'all':run.deck);const ok=x=>al.includes(x.t)&&x!==c;
+function distract(c){const al=run.deck==='miss'?TIERS:run.al;const ok=x=>al.includes(x.t)&&x!==c;
   const nb=c.nb.map(i=>C[i]).filter(ok),same=nb.filter(x=>x.h===c.h),sameAll=shuf(C.filter(x=>ok(x)&&x.h===c.h&&!same.includes(x)));
   const pool=same.slice(0,6).concat(sameAll);const pick=shuf(pool.slice(0,6)).slice(0,2);
   for(const x of pool.concat(nb)){if(pick.length>=3)break;if(!pick.includes(x))pick.push(x)}
@@ -376,10 +381,10 @@ function hint(){if(run.lock)return;run.hint++;const c=run.cur;if(run.hint===1){$
 
 // ---------- play ----------
 function start(mode,box){
-  const deck=mode==='miss'?'miss':S.deck;
-  const pool=mode==='miss'?missList():mode==='box'?deckCards(S.deck).filter(c=>boxOf(c)===box):deckCards(S.deck);
+  const deck=mode==='miss'?'miss':selLabel();
+  const pool=mode==='miss'?missList():mode==='box'?selCards().filter(c=>boxOf(c)===box):selCards();
   if(!pool.length){toast('Nothing to review yet');return}
-  run={mode,box,deck,pool,up:0,down:0,score:0,combo:0,maxC:0,right:0,wrong:0,xp:0,missed:[],lives:3,t:60,q:[],i:0,lock:false,newM:0,t0:0};
+  run={mode,box,deck,al:selAllowed(),pool,up:0,down:0,score:0,combo:0,maxC:0,right:0,wrong:0,xp:0,missed:[],lives:3,t:60,q:[],i:0,lock:false,newM:0,t0:0};
   if(mode==='learn')run.q=learnQueue(pool,12);
   if(mode==='miss')run.q=shuf(pool.slice()).slice(0,15);
   if(mode==='box')run.q=shuf(pool.slice()).slice(0,15);
@@ -478,7 +483,7 @@ function finish(){
   if(m==='learn'&&run.wrong===0&&run.right>=10)award('perfect');
   const mc=C.filter(mastered).length;if(mc>=25)award('m25');if(mc>=75)award('m75');if(mc>=C.length)award('mall');
   save();
-  $('sumMode').textContent={box:'Box '+run.box+' · '+TL[run.deck],learn:'Learn · '+TL[run.deck],blitz:'Blitz · '+TL[run.deck],surv:'Survival · '+TL[run.deck],miss:'Fix my misses'}[m];
+  $('sumMode').textContent={box:'Box '+run.box+' · '+run.deck,learn:'Learn · '+run.deck,blitz:'Blitz · '+run.deck,surv:'Survival · '+run.deck,miss:'Fix my misses'}[m];
   const tot=run.right+run.wrong;
   $('sumBig').textContent=m==='blitz'||m==='surv'?run.score:(tot?Math.round(run.right/tot*100)+'%':'–');
   $('sumSub').textContent=rec?'New personal best!':m==='blitz'?'correct in 60 s':m==='surv'?'correct before the last life':`${run.right} right, ${run.wrong} missed`;
@@ -503,7 +508,7 @@ function detail(n){const c=C.find(x=>x.n===n),s=S.c[n];$('dlgP').innerHTML=`<div
 function badges(){const got=ACH.filter(a=>S.ach[a[0]]).length;$('dlgP').innerHTML=`<h2 style="font-size:26px">Badges ${got} / ${ACH.length}</h2><div class="ach">${ACH.map(a=>`<div class="${S.ach[a[0]]?'':'no'}"><b>${a[1]}</b>${a[2]}</div>`).join('')}</div><div style="text-align:right;margin-top:12px"><button class="btn" id="bReset" style="background:var(--red);margin-right:6px">Reset progress</button><button class="btn" id="bClose">Close</button></div>`;$('dlg').classList.add('on');$('bClose').onclick=()=>$('dlg').classList.remove('on');$('bReset').onclick=e=>{if(e.target.dataset.sure){S=blank();dayTick();save();$('dlg').classList.remove('on');renderHome()}else{e.target.dataset.sure=1;e.target.textContent='Tap again to erase'}}}
 
 // ---------- events ----------
-$('decks').onclick=e=>{const b=e.target.closest('.dk');if(!b)return;S.deck=b.dataset.d;save();renderHome()};
+$('decks').onclick=e=>{const b=e.target.closest('.dk');if(!b)return;const d=b.dataset.d;let t=selT();if(d==='all')t=TIERS.slice();else if(t.includes(d)){if(t.length>1)t=t.filter(x=>x!==d);else{toast('Keep at least one deck on');return}}else t=t.concat(d);S.decks=TIERS.filter(x=>t.includes(x));save();renderHome()};
 $('ans').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.ans=b.dataset.a;save();renderHome()};
 $('dir').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.dir=b.dataset.d;save();renderHome()};
 document.querySelectorAll('.mode').forEach(b=>b.onclick=()=>{try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}start(b.dataset.m)});
